@@ -1,0 +1,854 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Filtragem Notch de 60 Hz em ECG · Equipe BioSignal</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans:wght@400;600;700&family=Poppins:wght@600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"
+          onload="renderMathInElement(document.body, {delimiters:[{left:'$$',right:'$$',display:true},{left:'$',right:'$',display:false}]});"></script>
+  <style>
+    :root {
+      --bg: #0E111A;
+      --card: #161B2E;
+      --border: #283352;
+      --cyan: #00E5FF;
+      --purple: #C375ED;
+      --green: #34D399;
+      --amber: #FBBF24;
+      --rose: #FB7185;
+      --white: #FFFFFF;
+      --muted: #B8C4D9;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background: #07090E;
+      color: var(--white);
+      font-family: 'Noto Sans', sans-serif;
+      height: 100vh;
+      width: 100vw;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      user-select: none;
+    }
+    .deck {
+      width: min(96vw, calc(92vh * 16 / 9));
+      aspect-ratio: 16 / 9;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      box-shadow: 0 24px 64px rgba(0, 0, 0, 0.65);
+      position: relative;
+      overflow: hidden;
+    }
+    .slide {
+      display: none;
+      width: 100%;
+      height: 100%;
+      padding: 20px 34px 42px 34px;
+      flex-direction: column;
+      overflow: hidden;
+      animation: fadeIn 0.22s ease;
+    }
+    .slide.active { display: flex; }
+    @keyframes fadeIn { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: translateY(0); } }
+
+    .slide-header {
+      border-bottom: 2px solid var(--cyan);
+      padding-bottom: 8px;
+      margin-bottom: 12px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+    }
+    .slide-title {
+      font-family: 'Poppins', sans-serif;
+      font-size: clamp(20px, 2.3vw, 34px);
+      font-weight: 700;
+      color: var(--cyan);
+      line-height: 1.1;
+    }
+    .header-right {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .slide-num {
+      background: rgba(0, 229, 255, 0.14);
+      border: 1px solid var(--cyan);
+      color: var(--cyan);
+      font-family: 'Poppins', sans-serif;
+      font-weight: 700;
+      font-size: 13px;
+      padding: 4px 10px;
+      border-radius: 99px;
+      white-space: nowrap;
+    }
+    .presenter-badge {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 4px 12px;
+      font-size: 12px;
+      color: var(--muted);
+      white-space: nowrap;
+    }
+    .presenter-badge strong { color: var(--purple); }
+
+    .grid-2 {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 20px;
+      flex: 1;
+      min-height: 0;
+    }
+    .grid-calc {
+      display: grid;
+      grid-template-columns: 1.05fr 0.95fr;
+      gap: 20px;
+      flex: 1;
+      min-height: 0;
+    }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 14px 18px;
+      display: flex;
+      flex-direction: column;
+      justify-content: flex-start;
+      position: relative;
+      overflow: hidden;
+      min-height: 0;
+    }
+    .card.accent-cyan { border-left: 5px solid var(--cyan); }
+    .card.accent-purple { border-left: 5px solid var(--purple); }
+    .card.accent-green { border-left: 5px solid var(--green); }
+    .card.accent-amber { border-left: 5px solid var(--amber); }
+    .card.accent-rose { border-left: 5px solid var(--rose); }
+
+    .card-tag {
+      font-family: 'Poppins', sans-serif;
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      color: var(--purple);
+      margin-bottom: 6px;
+      text-transform: uppercase;
+      flex-shrink: 0;
+    }
+    .body-text {
+      font-size: clamp(16px, 1.4vw, 21px);
+      line-height: 1.4;
+      color: var(--white);
+    }
+    .body-text li { margin-bottom: 8px; margin-left: 18px; }
+    .muted { color: var(--muted); }
+    .cyan { color: var(--cyan); }
+    .green { color: var(--green); }
+    .rose { color: var(--rose); }
+    .amber { color: var(--amber); }
+
+    .eq-box {
+      background: rgba(14, 17, 26, 0.65);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 8px 12px;
+      margin: 6px 0;
+      font-size: clamp(16px, 1.48vw, 22px);
+      color: var(--cyan);
+      text-align: center;
+      overflow: hidden;
+      flex-shrink: 0;
+    }
+    .eq-box .katex-display { margin: 0.08em 0 !important; }
+    .eq-box.green { color: var(--green); }
+    .eq-box.white { color: var(--white); }
+
+    .plot-wrap {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      min-height: 0;
+    }
+    .plot-wrap svg { width: 100%; height: 100%; max-height: 100%; }
+
+    /* Cover Slide */
+    .cover {
+      justify-content: center;
+      background: radial-gradient(circle at 82% 28%, rgba(0, 229, 255, 0.14), transparent 45%),
+                  radial-gradient(circle at 18% 80%, rgba(195, 117, 237, 0.12), transparent 45%),
+                  var(--bg);
+    }
+    .cover-title {
+      font-family: 'Poppins', sans-serif;
+      font-size: clamp(32px, 3.8vw, 52px);
+      font-weight: 800;
+      color: var(--white);
+      line-height: 1.12;
+      max-width: 78%;
+      margin-bottom: 18px;
+    }
+    .cover-sub {
+      font-size: clamp(18px, 1.6vw, 24px);
+      color: var(--cyan);
+      max-width: 68%;
+      margin-bottom: 36px;
+    }
+    .cover-meta {
+      font-size: 15px;
+      color: var(--muted);
+      line-height: 1.7;
+    }
+
+    /* Table */
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin-top: 8px;
+      font-size: clamp(15px, 1.35vw, 20px);
+    }
+    th {
+      background: #0B0E17;
+      color: var(--cyan);
+      text-align: left;
+      padding: 12px 14px;
+      border-bottom: 2px solid var(--cyan);
+      font-family: 'Poppins', sans-serif;
+    }
+    td {
+      padding: 14px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    /* Controls bar */
+    .controls {
+      position: absolute;
+      bottom: 10px;
+      left: 42px;
+      right: 42px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 13px;
+      color: var(--muted);
+      pointer-events: none;
+    }
+    .nav-btns { display: flex; gap: 8px; pointer-events: auto; }
+    .nav-btn {
+      background: var(--card);
+      color: var(--white);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 4px 12px;
+      cursor: pointer;
+      font-family: 'Poppins', sans-serif;
+      font-size: 12px;
+    }
+    .nav-btn:hover { border-color: var(--cyan); color: var(--cyan); }
+    .interactive-bar {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin-top: 8px;
+      font-size: 13px;
+      color: var(--muted);
+    }
+    input[type="range"] { accent-color: var(--cyan); cursor: pointer; }
+  </style>
+</head>
+<body>
+  <div class="deck">
+
+    <!-- ==================== SLIDE 1: CAPA ==================== -->
+    <section class="slide cover active">
+      <div class="card-tag" style="color:var(--cyan); margin-bottom:12px;">UFMA · ENGENHARIA DA COMPUTAÇÃO · PDS (EECP0018)</div>
+      <div class="cover-title">FILTRAGEM NOTCH DE 60 HZ EM SINAL DE ECG</div>
+      <div class="cover-sub">Atenuação de interferência da rede elétrica via filtro IIR de 2ª ordem.</div>
+      <div class="cover-meta">
+        <div><strong style="color:var(--white)">APRESENTAÇÃO:</strong> Equipe BioSignal (Kauane · Rhua · Samara · Anderson · Amanda)</div>
+        <div><strong style="color:var(--white)">PROFESSOR:</strong> Renan Sousa Freire · 2026.2</div>
+      </div>
+    </section>
+
+    <!-- ==================== SLIDE 2: O SINAL DE ECG ==================== -->
+    <section class="slide">
+      <div class="slide-header">
+        <div class="slide-title">O Sinal de ECG</div>
+        <div class="presenter-badge">Apresentadora: <strong>Kauane Paixão Rocha</strong></div>
+      </div>
+      <div class="grid-2">
+        <div class="card accent-cyan">
+          <div class="card-tag">Fisiologia e Amostragem</div>
+          <ul class="body-text">
+            <li><strong class="cyan">ECG:</strong> atividade elétrica do coração (mV), com ondas P, QRS e T ($0{,}5\text{–}40\text{ Hz}$).</li>
+            <li><strong class="cyan">Base real:</strong> MIT-BIH Reg. 100 (MLII), $f_s = 360\text{ Hz}$, $10\text{ s}$ ($3.600$ amostras).</li>
+            <li><strong class="purple">Controle sintético:</strong> referência limpa conhecida:</li>
+          </ul>
+          <div class="eq-box green" style="font-size:clamp(15px,1.35vw,19px);">$$s[n] = 0{,}7\operatorname{sen}\!\left(\tfrac{2\pi \cdot 5n}{360}\right) \\ +\, 0{,}2\operatorname{sen}\!\left(\tfrac{2\pi \cdot 15n}{360}\right)\ \mathrm{mV}$$</div>
+        </div>
+        <div class="card accent-purple">
+          <div class="card-tag" style="display:flex;justify-content:space-between;align-items:center;">
+            <span id="s2-plot-title">ECG Real: Registro 100 / MLII (2,0 a 3,8 s)</span>
+            <button class="nav-btn" onclick="toggleSlide2()" id="s2-toggle">Ver Sintético</button>
+          </div>
+          <div class="plot-wrap" id="plot-slide2"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== SLIDE 3: EXPERIMENTO ==================== -->
+    <section class="slide">
+      <div class="slide-header">
+        <div class="slide-title">Experimento: Adição de Ruído</div>
+        <div class="presenter-badge">Apresentadora: <strong>Kauane Paixão Rocha</strong></div>
+      </div>
+      <div class="grid-calc">
+        <div class="card accent-rose">
+          <div class="card-tag">Contaminação Determinística</div>
+          <div class="body-text">1. Senoide de 60 Hz ($0{,}30\text{ mV}$):</div>
+          <div class="eq-box">$$r[n] = 0{,}30\operatorname{sen}\!\left(\frac{2\pi \cdot 60n}{360}\right)\ \mathrm{mV}$$</div>
+          <div class="body-text">2. Soma direta nos dois sinais:</div>
+          <div class="eq-box green">$$x[n] = s[n] + r[n]$$</div>
+          <div class="body-text" style="margin-top:8px;">
+            <strong class="amber">3. Protocolo:</strong> descarte do 1º s ($360$ amostras do transitório) $\rightarrow$ avaliação em $M = 3.240$ pontos.
+          </div>
+        </div>
+        <div class="card accent-cyan">
+          <div class="card-tag" style="display:flex;justify-content:space-between;align-items:center;">
+            <span id="s3-plot-title">ECG Real: Original s[n] vs. Contaminado x[n] (60 Hz)</span>
+            <button class="nav-btn" onclick="toggleSlide3()" id="s3-toggle">Ver Sintético</button>
+          </div>
+          <div class="plot-wrap" id="plot-slide3"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== SLIDE 4: CÁLCULO 1 + GRÁFICO |H(f)| ==================== -->
+    <section class="slide">
+      <div class="slide-header">
+        <div class="slide-title">Cálculo 1: Parâmetros e Banda</div>
+        <div class="presenter-badge">Apresentador: <strong>Rhua Yuri Nascimento Sardinha</strong></div>
+      </div>
+      <div class="grid-calc">
+        <div class="card accent-cyan">
+          <div class="card-tag">Parâmetros Digitais (fₛ = 360 Hz, f₀ = 60 Hz, Q = 30)</div>
+          <div class="eq-box" style="font-size:clamp(15px,1.35vw,19.5px);">$$\omega_0 = \frac{2\pi \cdot 60}{360} = \frac{\pi}{3}\ \mathrm{rad/am} \\ \mathrm{BW} = \frac{60}{30} = 2\ \mathrm{Hz}$$</div>
+          <div class="eq-box white" style="font-size:clamp(15px,1.35vw,19.5px);">$$\beta = \tan\!\left(\frac{\pi}{180}\right) \approx 0{,}017455065$$</div>
+          <div class="eq-box green" style="font-size:clamp(15px,1.35vw,19.5px);">$$g = \frac{1}{1+\beta} \approx 0{,}982844387 \\ d = 2g - 1 \approx 0{,}965688775$$</div>
+        </div>
+        <div class="card accent-purple">
+          <div class="card-tag">O que está sendo calculado: Resposta |H(f)|</div>
+          <div class="plot-wrap" id="plot-slide4"></div>
+          <div class="interactive-bar">
+            <span>Testar seletividade <strong>Q</strong>:</span>
+            <input type="range" id="q-slider" min="5" max="60" value="30" />
+            <strong class="cyan" id="q-val">Q = 30 (BW = 2,0 Hz)</strong>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== SLIDE 5: CÁLCULO 2 + PLANO-Z ==================== -->
+    <section class="slide">
+      <div class="slide-header">
+        <div class="slide-title">Cálculo 2: H(z) e Equação</div>
+        <div class="presenter-badge">Apresentador: <strong>Rhua Yuri Nascimento Sardinha</strong></div>
+      </div>
+      <div class="grid-calc">
+        <div class="card accent-cyan">
+          <div class="card-tag">Fórmula Geral → Aplicação (cos(π/3) = 1/2)</div>
+          <div class="eq-box white" style="font-size:clamp(15px,1.35vw,20px);">$$H(z) = \frac{g\left(1 - 2\cos(\omega_0)\,z^{-1} + z^{-2}\right)}{1 - 2g\cos(\omega_0)\,z^{-1} + d\,z^{-2}}$$</div>
+          <div class="eq-box" style="font-size:clamp(15px,1.35vw,20px);">$$H(z) = \frac{g(1 - z^{-1} + z^{-2})}{1 - g\,z^{-1} + d\,z^{-2}},\quad |p| = \sqrt{d} < 1$$</div>
+          <div class="eq-box green" style="font-size:clamp(15px,1.35vw,19.5px);">$$y[n] = g\,x[n] - g\,x[n-1] + g\,x[n-2] \\ +\, g\,y[n-1] - d\,y[n-2]$$</div>
+        </div>
+        <div class="card accent-rose">
+          <div class="card-tag">O que está sendo calculado: Zeros e Polos no Plano-z</div>
+          <div class="plot-wrap" id="plot-slide5"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== SLIDE 6: CÁLCULO 3 + STEM IMPULSO ==================== -->
+    <section class="slide">
+      <div class="slide-header">
+        <div class="slide-title">Cálculo 3: Resposta ao Impulso</div>
+        <div class="presenter-badge">Apresentadora: <strong>Samara Santos Viegas</strong></div>
+      </div>
+      <div class="grid-calc">
+        <div class="card accent-amber">
+          <div class="card-tag">Entrada x = [1, 0, 0, 0] e Estados Nulos</div>
+          <div class="eq-box white">$$y[0] = g = 0{,}982844387$$</div>
+          <div class="eq-box green">$$y[1] = -g + g^2 = -0{,}016861298$$</div>
+          <div class="eq-box green">$$y[2] = g + g\,y[1] - d\,y[0] = 0{,}017150563$$</div>
+          <div class="eq-box green">$$y[3] = g\,y[2] - d\,y[1] = 0{,}033139101$$</div>
+          <div class="body-text muted" style="font-size:16px; margin-top:4px;">Conferência com <code>scipy.signal.lfilter</code> (erro &lt; $10^{-12}$).</div>
+        </div>
+        <div class="card accent-cyan">
+          <div class="card-tag">O que está sendo calculado: Impulso h[n] = y[n]</div>
+          <div class="plot-wrap" id="plot-slide6"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== SLIDE 7: CÁLCULO 4 + ESPECTRO FFT ==================== -->
+    <section class="slide">
+      <div class="slide-header">
+        <div class="slide-title">Cálculo 4: FFT e Métricas</div>
+        <div class="presenter-badge">Apresentadora: <strong>Samara Santos Viegas</strong></div>
+      </div>
+      <div class="grid-calc">
+        <div class="card accent-purple">
+          <div class="card-tag">Resolução Espectral e Fórmulas (M = 3.240)</div>
+          <div class="eq-box" style="font-size:clamp(15px,1.35vw,19.5px);">$$\Delta f = \frac{360}{3240} = \frac{1}{9}\ \mathrm{Hz}, \quad A = \frac{2|\mathrm{FFT}|}{M}$$</div>
+          <div class="eq-box green" style="font-size:clamp(15px,1.35vw,19.5px);">$$\mathrm{SNR} = 10\log_{10}\!\left(\frac{\sum s[n]^2}{\sum (s[n]-v[n])^2}\right)$$</div>
+          <div class="eq-box green" style="font-size:clamp(15px,1.35vw,19.5px);">$$\mathrm{RMSE} = \sqrt{\frac{\sum (s[n]-v[n])^2}{M}}$$</div>
+          <div class="eq-box" style="font-size:clamp(15px,1.35vw,19.5px);">$$\mathrm{Aten}_{60} = 20\log_{10}\!\left(\frac{A_{\mathrm{antes}}}{A_{\mathrm{ap\acute{o}s}}}\right)$$</div>
+        </div>
+        <div class="card accent-cyan">
+          <div class="card-tag">O que está sendo calculado: Espectro FFT (Antes × Depois)</div>
+          <div class="plot-wrap" id="plot-slide7"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== SLIDE 8: COLAB ==================== -->
+    <section class="slide">
+      <div class="slide-header">
+        <div class="slide-title">Demonstração no Google Colab</div>
+        <div class="presenter-badge">Apresentador: <strong>Anderson Carvalhal Pimenta</strong></div>
+      </div>
+      <div class="grid-2">
+        <div class="card accent-cyan">
+          <div class="card-tag">Pipeline Executado em Python</div>
+          <ul class="body-text">
+            <li><strong class="cyan">Filtragem causal:</strong> <code>scipy.signal.lfilter</code> com estado inicial nulo.</li>
+            <li><strong class="green">Validação numérica:</strong> confronto automático contra $y[0]\dots y[3]$ (tolerância $&lt; 10^{-12}$).</li>
+            <li><strong class="amber">Protocolo:</strong> exclusão do 1º segundo ($360$ amostras) $\rightarrow M = 3.240$ pontos.</li>
+          </ul>
+        </div>
+        <div class="card accent-purple">
+          <div class="card-tag">Resultado do Colab · Controle Sintético (5 + 15 Hz)</div>
+          <div class="plot-wrap">
+            <img src="colab_controle_sintetico.png" alt="Controle Sintético Colab" style="max-width:100%;max-height:100%;border-radius:8px;object-fit:contain;" />
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== SLIDE 9: RESULTADOS VISUAIS ==================== -->
+    <section class="slide">
+      <div class="slide-header">
+        <div class="slide-title">Resultados e Métricas</div>
+        <div class="presenter-badge">Apresentador: <strong>Anderson Carvalhal Pimenta</strong></div>
+      </div>
+      <div class="grid-calc">
+        <div class="card accent-green">
+          <div class="card-tag">Resultado do Colab · ECG Real (Reg. 100 / MLII)</div>
+          <div class="plot-wrap">
+            <img src="colab_ecg_real.png" alt="ECG Real Colab" style="max-width:100%;max-height:100%;border-radius:8px;object-fit:contain;" />
+          </div>
+        </div>
+        <div class="card accent-cyan">
+          <div class="card-tag">Atenuação em 60 Hz e Ganho de SNR</div>
+          <div style="display:grid; grid-template-columns:1fr 1fr; gap:14px; margin:10px 0;">
+            <div>
+              <div style="font-size:32px; font-weight:800; color:var(--cyan); font-family:'Poppins';">89,63 <span style="font-size:15px;">dB</span></div>
+              <div class="muted" style="font-size:13px;">Aten. Sintético (+40,32 dB SNR)</div>
+            </div>
+            <div>
+              <div style="font-size:32px; font-weight:800; color:var(--green); font-family:'Poppins';">81,49 <span style="font-size:15px;">dB</span></div>
+              <div class="muted" style="font-size:13px;">Aten. ECG Real (+29,77 dB SNR)</div>
+            </div>
+          </div>
+          <div class="plot-wrap" id="plot-slide9"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== SLIDE 10: TABELA ECG REAL ==================== -->
+    <section class="slide">
+      <div class="slide-header">
+        <div class="slide-title">Resultados do ECG Real</div>
+        <div class="presenter-badge">Apresentadora: <strong>Amanda Caroline Oliveira Jorge</strong></div>
+      </div>
+      <div class="card accent-cyan" style="flex:1; justify-content:center;">
+        <div class="card-tag">Métricas Antes × Depois (após 1 s · M = 3.240 pontos)</div>
+        <table>
+          <thead>
+            <tr><th>Sinal analisado</th><th>SNR antes → depois</th><th>Melhora SNR</th><th>RMSE antes → depois</th><th>Aten. 60 Hz</th></tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><strong>Controle sintético (5 e 15 Hz)</strong></td>
+              <td>7,70 → <strong class="green">48,02 dB</strong></td>
+              <td><strong class="cyan">+40,32 dB</strong></td>
+              <td>0,2121 → <strong class="green">0,0020 mV</strong></td>
+              <td><strong class="cyan">89,63 dB</strong></td>
+            </tr>
+            <tr>
+              <td><strong>ECG real (Reg. 100 / MLII)</strong></td>
+              <td>4,77 → <strong class="green">34,54 dB</strong></td>
+              <td><strong class="cyan">+29,77 dB</strong></td>
+              <td>0,2121 → <strong class="green">0,0069 mV</strong></td>
+              <td><strong class="cyan">81,49 dB</strong></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- ==================== SLIDE 11: LIMITAÇÕES ==================== -->
+    <section class="slide">
+      <div class="slide-header">
+        <div class="slide-title">Limitações e Cuidados</div>
+        <div class="presenter-badge">Apresentadora: <strong>Amanda Caroline Oliveira Jorge</strong></div>
+      </div>
+      <div class="grid-2">
+        <div class="card accent-rose">
+          <div class="card-tag">Efeitos do Filtro IIR Causal</div>
+          <ul class="body-text">
+            <li><strong class="rose">Transitório e fase:</strong> introduz alteração de fase e transitório inicial (exigindo descarte de 1 s).</li>
+            <li><strong class="rose">Perda espectral local:</strong> atenua também eventual conteúdo fisiológico próximo a $60\text{ Hz}$.</li>
+          </ul>
+        </div>
+        <div class="card accent-amber">
+          <div class="card-tag">Escopo do Método</div>
+          <ul class="body-text">
+            <li><strong class="amber">Outros ruídos permanecem:</strong> não remove deriva de linha de base nem ruído muscular de banda larga.</li>
+            <li><strong class="amber">Referência real:</strong> o ECG original não é garantidamente isento de ruído prévio.</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== SLIDE 12: ENCERRAMENTO ==================== -->
+    <section class="slide cover">
+      <div class="card-tag" style="color:var(--purple); margin-bottom:10px;">ENCERRAMENTO · EQUIPE BIOSIGNAL</div>
+      <div class="cover-title">OBRIGADO!</div>
+      <div class="cover-sub">Filtragem Notch de 60 Hz em ECG · Processamento Digital de Sinais</div>
+      <div class="cover-meta">
+        Kauane Paixão Rocha · Rhua Yuri Nascimento Sardinha · Samara Santos Viegas · Anderson Carvalhal Pimenta · Amanda Caroline Oliveira Jorge
+      </div>
+    </section>
+
+    <div class="controls">
+      <span id="slide-counter">Slide 1 de 12 · Use ← → ou clique nos botões</span>
+      <div class="nav-btns">
+        <button class="nav-btn" onclick="prevSlide()">← Anterior</button>
+        <button class="nav-btn" onclick="nextSlide()">Próximo →</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const slides = document.querySelectorAll('.slide');
+    // Inject slide number badge on every slide
+    slides.forEach((s, idx) => {
+      const numText = `${String(idx + 1).padStart(2, '0')} / ${slides.length}`;
+      const header = s.querySelector('.slide-header');
+      if (header) {
+        const badge = header.querySelector('.presenter-badge');
+        const rightWrap = document.createElement('div');
+        rightWrap.className = 'header-right';
+        const pill = document.createElement('span');
+        pill.className = 'slide-num';
+        pill.textContent = numText;
+        rightWrap.appendChild(pill);
+        if (badge) rightWrap.appendChild(badge);
+        header.appendChild(rightWrap);
+      } else {
+        const pill = document.createElement('span');
+        pill.className = 'slide-num';
+        pill.textContent = numText;
+        pill.style.position = 'absolute';
+        pill.style.top = '22px';
+        pill.style.right = '34px';
+        s.appendChild(pill);
+      }
+    });
+    let cur = 0;
+    function showSlide(i) {
+      cur = (i + slides.length) % slides.length;
+      slides.forEach((s, idx) => s.classList.toggle('active', idx === cur));
+      document.getElementById('slide-counter').textContent = `Slide ${cur + 1} de ${slides.length} · Use ← → ou clique nos botões`;
+    }
+    function nextSlide() { showSlide(cur + 1); }
+    function prevSlide() { showSlide(cur - 1); }
+    document.addEventListener('keydown', e => {
+      if (e.key === 'ArrowRight' || e.key === ' ') nextSlide();
+      if (e.key === 'ArrowLeft') prevSlide();
+    });
+
+    // Helper for crisp inline SVG plots
+    function svgEl(tag, attrs = {}) {
+      const el = document.createElementNS('http://www.w3.org/2000/svg', tag);
+      for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, v);
+      return el;
+    }
+
+    const ecgReal = [-0.425, -0.415, -0.415, -0.41, -0.425, -0.425, -0.42, -0.415, -0.4, -0.4, -0.41, -0.425, -0.41, -0.405, -0.395, -0.4, -0.4, -0.405, -0.385, -0.4, -0.39, -0.39, -0.4, -0.415, -0.405, -0.405, -0.41, -0.415, -0.42, -0.42, -0.425, -0.415, -0.415, -0.41, -0.435, -0.43, -0.435, -0.42, -0.42, -0.42, -0.42, -0.425, -0.425, -0.415, -0.395, -0.395, -0.39, -0.375, -0.36, -0.34, -0.335, -0.33, -0.335, -0.335, -0.325, -0.32, -0.305, -0.305, -0.315, -0.31, -0.305, -0.3, -0.3, -0.3, -0.31, -0.31, -0.31, -0.315, -0.3, -0.305, -0.315, -0.32, -0.325, -0.31, -0.305, -0.305, -0.32, -0.325, -0.305, -0.31, -0.295, -0.31, -0.325, -0.33, -0.32, -0.32, -0.32, -0.325, -0.35, -0.35, -0.34, -0.335, -0.33, -0.335, -0.34, -0.36, -0.35, -0.35, -0.355, -0.36, -0.355, -0.365, -0.355, -0.35, -0.34, -0.355, -0.35, -0.365, -0.365, -0.35, -0.355, -0.35, -0.37, -0.38, -0.37, -0.36, -0.365, -0.36, -0.365, -0.38, -0.37, -0.365, -0.35, -0.35, -0.35, -0.37, -0.365, -0.345, -0.345, -0.34, -0.355, -0.365, -0.36, -0.355, -0.355, -0.355, -0.375, -0.385, -0.355, -0.36, -0.355, -0.36, -0.36, -0.37, -0.36, -0.345, -0.355, -0.345, -0.345, -0.345, -0.34, -0.31, -0.305, -0.305, -0.31, -0.305, -0.29, -0.285, -0.275, -0.28, -0.28, -0.275, -0.265, -0.255, -0.245, -0.26, -0.265, -0.275, -0.28, -0.265, -0.27, -0.275, -0.28, -0.275, -0.28, -0.275, -0.265, -0.255, -0.24, -0.26, -0.28, -0.31, -0.31, -0.345, -0.36, -0.38, -0.385, -0.38, -0.37, -0.375, -0.385, -0.39, -0.395, -0.385, -0.385, -0.385, -0.395, -0.405, -0.4, -0.375, -0.375, -0.39, -0.395, -0.415, -0.405, -0.4, -0.39, -0.405, -0.425, -0.46, -0.475, -0.505, -0.51, -0.525, -0.54, -0.6, -0.645, -0.63, -0.575, -0.495, -0.385, -0.27, -0.115, 0.09, 0.37, 0.635, 0.81, 0.86, 0.77, 0.475, 0.065, -0.305, -0.5, -0.52, -0.475, -0.41, -0.39, -0.39, -0.4, -0.41, -0.405, -0.385, -0.39, -0.395, -0.405, -0.41, -0.405, -0.4, -0.39, -0.395, -0.41, -0.415, -0.41, -0.395, -0.405, -0.41, -0.405, -0.405, -0.41, -0.39, -0.385, -0.39, -0.395, -0.4, -0.4, -0.4, -0.395, -0.395, -0.405, -0.405, -0.4, -0.395, -0.385, -0.375, -0.385, -0.395, -0.39, -0.385, -0.375, -0.385, -0.395, -0.395, -0.385, -0.375, -0.375, -0.385, -0.395, -0.39, -0.39, -0.365, -0.375, -0.385, -0.395, -0.38, -0.385, -0.375, -0.38, -0.39, -0.38, -0.375, -0.375, -0.375, -0.375, -0.38, -0.39, -0.39, -0.365, -0.37, -0.375, -0.385, -0.39, -0.39, -0.375, -0.365, -0.385, -0.38, -0.39, -0.375, -0.375, -0.365, -0.37, -0.385, -0.395, -0.385, -0.385, -0.37, -0.365, -0.37, -0.375, -0.35, -0.335, -0.32, -0.315, -0.32, -0.325, -0.315, -0.295, -0.285, -0.3, -0.295, -0.285, -0.285, -0.28, -0.27, -0.28, -0.29, -0.295, -0.295, -0.29, -0.28, -0.29, -0.295, -0.31, -0.295, -0.285, -0.28, -0.275, -0.295, -0.305, -0.3, -0.295, -0.295, -0.285, -0.3, -0.305, -0.3, -0.295, -0.3, -0.305, -0.315, -0.31, -0.315, -0.295, -0.3, -0.31, -0.33, -0.34, -0.33, -0.32, -0.32, -0.315, -0.325, -0.335, -0.33, -0.315, -0.32, -0.32, -0.33, -0.345, -0.34, -0.335, -0.33, -0.335, -0.345, -0.35, -0.345, -0.34, -0.335, -0.335, -0.33, -0.335, -0.34, -0.335, -0.32, -0.34, -0.34, -0.35, -0.365, -0.36, -0.345, -0.345, -0.35, -0.35, -0.35, -0.34, -0.34, -0.345, -0.345, -0.38, -0.36, -0.36, -0.345, -0.345, -0.35, -0.355, -0.345, -0.33, -0.33, -0.335, -0.335, -0.34, -0.33, -0.32, -0.29, -0.29, -0.3, -0.305, -0.285, -0.28, -0.275, -0.28, -0.275, -0.27, -0.265, -0.25, -0.23, -0.245, -0.24, -0.255, -0.255, -0.245, -0.235, -0.255, -0.265, -0.26, -0.255, -0.27, -0.265, -0.28, -0.255, -0.25, -0.245, -0.265, -0.28, -0.3, -0.315, -0.325, -0.335, -0.345, -0.33, -0.335, -0.345, -0.36, -0.35, -0.34, -0.335, -0.345, -0.36, -0.365, -0.375, -0.37, -0.365, -0.365, -0.38, -0.375, -0.375, -0.365, -0.37, -0.36, -0.37, -0.38, -0.365, -0.36, -0.35, -0.355, -0.37, -0.385, -0.395, -0.43, -0.445, -0.485, -0.515, -0.565, -0.555, -0.475, -0.355, -0.22, -0.055, 0.185, 0.475, 0.705, 0.82, 0.78, 0.535, 0.145, -0.2, -0.42, -0.5, -0.48, -0.45, -0.41, -0.4, -0.39, -0.39, -0.4, -0.405, -0.425, -0.425, -0.405, -0.395, -0.405, -0.405, -0.415, -0.405, -0.385, -0.39, -0.395, -0.395, -0.395, -0.395, -0.385, -0.39, -0.39, -0.4, -0.425, -0.41, -0.4, -0.395, -0.4, -0.405, -0.425, -0.415, -0.405, -0.405, -0.405, -0.41, -0.415, -0.405, -0.42, -0.405, -0.41, -0.41, -0.42, -0.415, -0.405, -0.395, -0.395, -0.395, -0.4, -0.395, -0.395, -0.405, -0.405, -0.42, -0.435, -0.415, -0.405, -0.395, -0.39, -0.415, -0.405, -0.405, -0.4, -0.395, -0.395, -0.405, -0.42, -0.415, -0.4, -0.395, -0.4, -0.405, -0.425, -0.425, -0.425, -0.42, -0.425, -0.45, -0.445, -0.45, -0.435, -0.445, -0.47, -0.455, -0.46, -0.44, -0.435, -0.425, -0.43, -0.445, -0.45, -0.445, -0.43, -0.42, -0.41, -0.425, -0.42, -0.405, -0.38, -0.37, -0.365, -0.365, -0.365, -0.345, -0.33, -0.315, -0.305, -0.305, -0.32, -0.31, -0.31, -0.305, -0.31, -0.315, -0.32, -0.315, -0.305, -0.305, -0.295, -0.31, -0.32, -0.31, -0.315, -0.295, -0.3, -0.305, -0.3, -0.285];
+    let s2Mode = 'real';
+    function drawSlide2() {
+      const wrap = document.getElementById('plot-slide2');
+      wrap.innerHTML = '';
+      const svg = svgEl('svg', { viewBox: '0 0 460 250' });
+      const zeroY = s2Mode === 'real' ? 140 : 125;
+      svg.appendChild(svgEl('line', { x1: 35, y1: zeroY, x2: 445, y2: zeroY, stroke: '#283352', 'stroke-width': 1 }));
+      svg.appendChild(svgEl('line', { x1: 35, y1: 20, x2: 35, y2: 225, stroke: '#475569', 'stroke-width': 1.5 }));
+      let d = '';
+      if (s2Mode === 'real') {
+        ecgReal.forEach((v, i) => {
+          const px = 35 + (i / (ecgReal.length - 1)) * 405;
+          const py = zeroY - v * 115;
+          d += (i === 0 ? 'M' : 'L') + px.toFixed(1) + ',' + py.toFixed(1) + ' ';
+        });
+        svg.appendChild(svgEl('path', { d, fill: 'none', stroke: '#00E5FF', 'stroke-width': 2.0 }));
+        const lbl = svgEl('text', { x: 45, y: 32, fill: '#00E5FF', 'font-size': 12, 'font-weight': 'bold' });
+        lbl.textContent = 'ECG Real (MIT-BIH 100 / MLII) · 2 batimentos';
+        svg.appendChild(lbl);
+      } else {
+        for (let i = 0; i <= 200; i++) {
+          const t = i / 200 * 0.4;
+          const y = 0.7 * Math.sin(2 * Math.PI * 5 * t) + 0.2 * Math.sin(2 * Math.PI * 15 * t);
+          const px = 35 + (i / 200) * 405;
+          const py = zeroY - y * 95;
+          d += (i === 0 ? 'M' : 'L') + px.toFixed(1) + ',' + py.toFixed(1) + ' ';
+        }
+        svg.appendChild(svgEl('path', { d, fill: 'none', stroke: '#34D399', 'stroke-width': 2.5 }));
+        const lbl = svgEl('text', { x: 45, y: 32, fill: '#34D399', 'font-size': 12, 'font-weight': 'bold' });
+        lbl.textContent = 's[n]: 5 Hz (0,7 mV) + 15 Hz (0,2 mV)';
+        svg.appendChild(lbl);
+      }
+      wrap.appendChild(svg);
+    }
+    function toggleSlide2() {
+      s2Mode = s2Mode === 'real' ? 'sint' : 'real';
+      document.getElementById('s2-plot-title').textContent = s2Mode === 'real' ? 'ECG Real: Registro 100 / MLII (2,0 a 3,8 s)' : 'Controle Sintético s[n] (5 Hz + 15 Hz)';
+      document.getElementById('s2-toggle').textContent = s2Mode === 'real' ? 'Ver Sintético' : 'Ver ECG Real';
+      drawSlide2();
+    }
+    drawSlide2();
+
+    let s3Mode = 'real';
+    function drawSlide3() {
+      const wrap = document.getElementById('plot-slide3');
+      wrap.innerHTML = '';
+      const svg = svgEl('svg', { viewBox: '0 0 460 250' });
+      const zeroY = s3Mode === 'real' ? 140 : 125;
+      svg.appendChild(svgEl('line', { x1: 35, y1: zeroY, x2: 445, y2: zeroY, stroke: '#283352', 'stroke-width': 1 }));
+      let ds = '', dx = '';
+      if (s3Mode === 'real') {
+        const sub = ecgReal.slice(0, 360);
+        sub.forEach((s, i) => {
+          const n = 720 + i;
+          const r = 0.30 * Math.sin(2 * Math.PI * 60 * n / 360);
+          const px = 35 + (i / (sub.length - 1)) * 405;
+          ds += (i === 0 ? 'M' : 'L') + px.toFixed(1) + ',' + (zeroY - s * 95).toFixed(1) + ' ';
+          dx += (i === 0 ? 'M' : 'L') + px.toFixed(1) + ',' + (zeroY - (s + r) * 95).toFixed(1) + ' ';
+        });
+      } else {
+        for (let i = 0; i <= 320; i++) {
+          const t = i / 320 * 0.35;
+          const s = 0.7 * Math.sin(2 * Math.PI * 5 * t) + 0.2 * Math.sin(2 * Math.PI * 15 * t);
+          const r = 0.30 * Math.sin(2 * Math.PI * 60 * t);
+          const px = 35 + (i / 320) * 405;
+          ds += (i === 0 ? 'M' : 'L') + px.toFixed(1) + ',' + (zeroY - s * 78).toFixed(1) + ' ';
+          dx += (i === 0 ? 'M' : 'L') + px.toFixed(1) + ',' + (zeroY - (s + r) * 78).toFixed(1) + ' ';
+        }
+      }
+      svg.appendChild(svgEl('path', { d: dx, fill: 'none', stroke: '#FB7185', 'stroke-width': 1.5, opacity: 0.9 }));
+      svg.appendChild(svgEl('path', { d: ds, fill: 'none', stroke: '#34D399', 'stroke-width': 2.3 }));
+      const l1 = svgEl('text', { x: 40, y: 26, fill: '#34D399', 'font-size': 12, 'font-weight': 'bold' });
+      l1.textContent = '— s[n] (original)';
+      const l2 = svgEl('text', { x: 165, y: 26, fill: '#FB7185', 'font-size': 12, 'font-weight': 'bold' });
+      l2.textContent = '— x[n] = s[n] + 60 Hz';
+      svg.appendChild(l1); svg.appendChild(l2);
+      wrap.appendChild(svg);
+    }
+    function toggleSlide3() {
+      s3Mode = s3Mode === 'real' ? 'sint' : 'real';
+      document.getElementById('s3-plot-title').textContent = s3Mode === 'real' ? 'ECG Real: Original s[n] vs. Contaminado x[n] (60 Hz)' : 'Sintético: Original s[n] vs. Contaminado x[n] (60 Hz)';
+      document.getElementById('s3-toggle').textContent = s3Mode === 'real' ? 'Ver Sintético' : 'Ver ECG Real';
+      drawSlide3();
+    }
+    drawSlide3();
+
+    // Plot Slide 4: Interactive Frequency Response |H(f)| in dB
+    function drawNotchMag(Q) {
+      const wrap = document.getElementById('plot-slide4');
+      wrap.innerHTML = '';
+      const svg = svgEl('svg', { viewBox: '0 0 460 230' });
+      const fs = 360, f0 = 60, w0 = 2 * Math.PI * f0 / fs;
+      const beta = Math.tan(w0 / (2 * Q));
+      const g = 1 / (1 + beta), d = 2 * g - 1;
+      // Grid
+      svg.appendChild(svgEl('line', { x1: 48, y1: 35, x2: 440, y2: 35, stroke: '#283352' }));
+      svg.appendChild(svgEl('line', { x1: 48, y1: 195, x2: 440, y2: 195, stroke: '#475569' }));
+      // -3 dB line
+      const y3db = 35 + (3 / 40) * 160;
+      svg.appendChild(svgEl('line', { x1: 48, y1: y3db, x2: 440, y2: y3db, stroke: '#FBBF24', 'stroke-dasharray': '4,4' }));
+      const t3 = svgEl('text', { x: 52, y: y3db - 5, fill: '#FBBF24', 'font-size': 11 });
+      t3.textContent = `−3 dB (BW = ${(60/Q).toFixed(1)} Hz)`;
+      svg.appendChild(t3);
+
+      let path = '';
+      for (let i = 0; i <= 360; i++) {
+        const f = i * 0.5; // 0 to 180 Hz
+        const w = 2 * Math.PI * f / fs;
+        const cosw = Math.cos(w), sinw = Math.sin(w), cos2w = Math.cos(2*w), sin2w = Math.sin(2*w);
+        const nr = g * (1 - cosw + cos2w), ni = g * (sinw - sin2w);
+        const dr = 1 - g * cosw + d * cos2w, di = g * sinw - d * sin2w;
+        const mag = Math.sqrt((nr*nr + ni*ni) / (dr*dr + di*di + 1e-12));
+        const db = Math.max(-40, 20 * Math.log10(mag + 1e-6));
+        const px = 48 + (f / 120) * 380;
+        if (f > 120) break;
+        const py = 35 + (-db / 40) * 160;
+        path += (i === 0 ? 'M' : 'L') + px.toFixed(1) + ',' + py.toFixed(1) + ' ';
+      }
+      svg.appendChild(svgEl('path', { d: path, fill: 'none', stroke: '#00E5FF', 'stroke-width': 2.6 }));
+      // Mark 60 Hz
+      const x60 = 48 + (60 / 120) * 380;
+      svg.appendChild(svgEl('line', { x1: x60, y1: 35, x2: x60, y2: 195, stroke: '#C375ED', 'stroke-dasharray': '3,3' }));
+      const t60 = svgEl('text', { x: x60 + 6, y: 185, fill: '#C375ED', 'font-size': 12, 'font-weight': 'bold' });
+      t60.textContent = 'f₀ = 60 Hz (ω₀ = π/3)';
+      svg.appendChild(t60);
+      const axL = svgEl('text', { x: 238, y: 218, fill: '#B8C4D9', 'font-size': 12, 'text-anchor': 'middle' });
+      axL.textContent = 'Frequência (0 a 120 Hz)';
+      svg.appendChild(axL);
+      wrap.appendChild(svg);
+    }
+    drawNotchMag(30);
+    document.getElementById('q-slider').addEventListener('input', e => {
+      const q = Number(e.target.value);
+      document.getElementById('q-val').textContent = `Q = ${q} (BW = ${(60/q).toFixed(1).replace('.',',')} Hz)`;
+      drawNotchMag(q);
+    });
+
+    // Plot Slide 5: Pole-Zero Map
+    (function() {
+      const wrap = document.getElementById('plot-slide5');
+      const svg = svgEl('svg', { viewBox: '0 0 340 270' });
+      const cx = 170, cy = 135, R = 95;
+      svg.appendChild(svgEl('line', { x1: 30, y1: cy, x2: 310, y2: cy, stroke: '#283352' }));
+      svg.appendChild(svgEl('line', { x1: cx, y1: 15, x2: cx, y2: 255, stroke: '#283352' }));
+      svg.appendChild(svgEl('circle', { cx, cy, r: R, fill: 'none', stroke: '#B8C4D9', 'stroke-dasharray': '5,4', 'stroke-width': 1.5 }));
+      const ang = Math.PI / 3;
+      const zx = cx + R * Math.cos(ang), zy1 = cy - R * Math.sin(ang), zy2 = cy + R * Math.sin(ang);
+      const rp = R * 0.90; // exaggerated slightly visually so both o and x are clearly distinguishable
+      const px = cx + rp * Math.cos(ang), py1 = cy - rp * Math.sin(ang), py2 = cy + rp * Math.sin(ang);
+      svg.appendChild(svgEl('line', { x1: cx, y1: cy, x2: zx, y2: zy1, stroke: '#FBBF24', 'stroke-dasharray': '3,3' }));
+      // Zeros
+      [zy1, zy2].forEach(zy => svg.appendChild(svgEl('circle', { cx: zx, cy: zy, r: 8, fill: 'none', stroke: '#00E5FF', 'stroke-width': 2.5 })));
+      // Poles
+      [py1, py2].forEach(py => {
+        svg.appendChild(svgEl('line', { x1: px-5, y1: py-5, x2: px+5, y2: py+5, stroke: '#FB7185', 'stroke-width': 2.5 }));
+        svg.appendChild(svgEl('line', { x1: px-5, y1: py+5, x2: px+5, y2: py-5, stroke: '#FB7185', 'stroke-width': 2.5 }));
+      });
+      const t1 = svgEl('text', { x: zx + 12, y: zy1, fill: '#00E5FF', 'font-size': 12, 'font-weight': 'bold' });
+      t1.textContent = 'Zeros (|z|=1)';
+      const t2 = svgEl('text', { x: 40, y: 55, fill: '#FB7185', 'font-size': 12, 'font-weight': 'bold' });
+      t2.textContent = 'Polos (|p|=√d < 1)';
+      const t3 = svgEl('text', { x: cx + 26, y: cy - 22, fill: '#FBBF24', 'font-size': 12, 'font-weight': 'bold' });
+      t3.textContent = 'ω₀ = π/3';
+      svg.appendChild(t1); svg.appendChild(t2); svg.appendChild(t3);
+      wrap.appendChild(svg);
+    })();
+
+    // Plot Slide 6: Impulse Response Stem Plot
+    (function() {
+      const wrap = document.getElementById('plot-slide6');
+      const svg = svgEl('svg', { viewBox: '0 0 440 240' });
+      const g = 0.982844387, d = 0.965688775;
+      const y = [];
+      for (let n = 0; n < 16; n++) {
+        const xn = n === 0 ? 1 : 0, xn1 = n === 1 ? 1 : 0, xn2 = n === 2 ? 1 : 0;
+        const yn1 = n >= 1 ? y[n-1] : 0, yn2 = n >= 2 ? y[n-2] : 0;
+        y.push(g*xn - g*xn1 + g*xn2 + g*yn1 - d*yn2);
+      }
+      const base = 140;
+      svg.appendChild(svgEl('line', { x1: 35, y1: base, x2: 420, y2: base, stroke: '#475569', 'stroke-width': 1.5 }));
+      y.forEach((val, n) => {
+        const px = 50 + n * 24;
+        const py = base - val * 105;
+        const col = n < 4 ? '#34D399' : '#00E5FF';
+        svg.appendChild(svgEl('line', { x1: px, y1: base, x2: px, y2: py, stroke: col, 'stroke-width': 2.2 }));
+        svg.appendChild(svgEl('circle', { cx: px, cy: py, r: n < 4 ? 5 : 3.5, fill: col }));
+        if (n < 4) {
+          const tn = svgEl('text', { x: px, y: 215, fill: '#34D399', 'font-size': 11, 'text-anchor': 'middle', 'font-weight': 'bold' });
+          tn.textContent = `y[${n}]`;
+          svg.appendChild(tn);
+        }
+      });
+      const leg = svgEl('text', { x: 165, y: 40, fill: '#34D399', 'font-size': 12, 'font-weight': 'bold' });
+      leg.textContent = 'Verde: y[0]..y[3] calculados à mão';
+      svg.appendChild(leg);
+      wrap.appendChild(svg);
+    })();
+
+    // Plot Slide 7: FFT Spectrum Before vs After
+    (function() {
+      const wrap = document.getElementById('plot-slide7');
+      const svg = svgEl('svg', { viewBox: '0 0 440 240' });
+      const base = 200;
+      svg.appendChild(svgEl('line', { x1: 40, y1: base, x2: 420, y2: base, stroke: '#475569', 'stroke-width': 1.5 }));
+      const peaks = [
+        { f: 5, a1: 0.70, a2: 0.70, x: 75, col: '#34D399', lbl: '5 Hz' },
+        { f: 15, a1: 0.20, a2: 0.20, x: 135, col: '#34D399', lbl: '15 Hz' },
+        { f: 60, a1: 0.30, a2: 0.005, x: 320, col: '#FB7185', lbl: '60 Hz' }
+      ];
+      peaks.forEach(p => {
+        const h1 = p.a1 * 210, h2 = p.a2 * 210;
+        svg.appendChild(svgEl('rect', { x: p.x - 14, y: base - h1, width: 12, height: h1, fill: p.col, opacity: p.f === 60 ? 0.9 : 0.45 }));
+        svg.appendChild(svgEl('rect', { x: p.x + 2, y: base - h2, width: 12, height: h2, fill: '#00E5FF' }));
+        const t = svgEl('text', { x: p.x, y: 220, fill: '#B8C4D9', 'font-size': 12, 'text-anchor': 'middle' });
+        t.textContent = p.lbl;
+        svg.appendChild(t);
+      });
+      const note = svgEl('text', { x: 320, y: 118, fill: '#00E5FF', 'font-size': 12, 'text-anchor': 'middle', 'font-weight': 'bold' });
+      note.textContent = 'A_após ≈ 0 (89,6 dB)';
+      svg.appendChild(note);
+      const leg = svgEl('text', { x: 190, y: 32, fill: '#FB7185', 'font-size': 12, 'font-weight': 'bold' });
+      leg.textContent = '■ Antes (60 Hz)   ■ Depois (Filtrado)';
+      svg.appendChild(leg);
+      wrap.appendChild(svg);
+    })();
+
+    // Plot Slide 9: SNR Bar Chart
+    (function() {
+      const wrap = document.getElementById('plot-slide9');
+      const svg = svgEl('svg', { viewBox: '0 0 440 230' });
+      const base = 190;
+      svg.appendChild(svgEl('line', { x1: 40, y1: base, x2: 410, y2: base, stroke: '#475569', 'stroke-width': 1.5 }));
+      const bars = [
+        { x: 85, v: 7.70, col: '#FB7185', lbl: '7,7 dB' },
+        { x: 135, v: 48.02, col: '#00E5FF', lbl: '48,0 dB' },
+        { x: 265, v: 4.77, col: '#FB7185', lbl: '4,8 dB' },
+        { x: 315, v: 34.54, col: '#34D399', lbl: '34,5 dB' }
+      ];
+      bars.forEach(b => {
+        const h = (b.v / 52) * 145;
+        svg.appendChild(svgEl('rect', { x: b.x, y: base - h, width: 38, height: h, rx: 4, fill: b.col }));
+        const t = svgEl('text', { x: b.x + 19, y: base - h - 6, fill: '#FFFFFF', 'font-size': 11, 'text-anchor': 'middle', 'font-weight': 'bold' });
+        t.textContent = b.lbl;
+        svg.appendChild(t);
+      });
+      const g1 = svgEl('text', { x: 128, y: 214, fill: '#B8C4D9', 'font-size': 12, 'text-anchor': 'middle' });
+      g1.textContent = 'Sintético (Antes / Depois)';
+      const g2 = svgEl('text', { x: 308, y: 214, fill: '#B8C4D9', 'font-size': 12, 'text-anchor': 'middle' });
+      g2.textContent = 'ECG Real (Antes / Depois)';
+      svg.appendChild(g1); svg.appendChild(g2);
+      wrap.appendChild(svg);
+    })();
+  </script>
+</body>
+</html>

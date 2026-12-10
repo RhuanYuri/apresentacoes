@@ -1,0 +1,638 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Circuita (v1.0) — Apresentação</title>
+  <style>
+    :root {
+      --bg-deep: #0b1120;
+      --bg-card: #111c33;
+      --bg-card-soft: #16233d;
+      --border: #243554;
+      --text-main: #f8fafc;
+      --text-muted: #94a3b8;
+      --text-body: #e2e8f0;
+      --cyan: #38bdf8;
+      --green: #4ade80;
+      --green-bg: rgba(22, 163, 74, 0.14);
+      --green-bd: rgba(74, 222, 128, 0.35);
+      --red: #f87171;
+      --red-bg: rgba(239, 68, 68, 0.13);
+      --red-bd: rgba(248, 113, 113, 0.35);
+      --amber: #fbbf24;
+      --amber-bg: rgba(245, 158, 11, 0.13);
+      --amber-bd: rgba(251, 191, 36, 0.35);
+      --purple: #c084fc;
+      --purple-bg: rgba(168, 85, 247, 0.13);
+      --purple-bd: rgba(192, 132, 252, 0.35);
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    html, body {
+      height: 100%;
+      width: 100%;
+      overflow: hidden;
+      background: var(--bg-deep);
+      color: var(--text-main);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, Helvetica, Arial, sans-serif;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .progress-bar {
+      position: fixed;
+      top: 0;
+      left: 0;
+      height: 5px;
+      background: linear-gradient(90deg, var(--cyan), var(--green));
+      transition: width 0.35s ease;
+      z-index: 100;
+    }
+
+    .deck {
+      position: relative;
+      width: 100vw;
+      height: 100vh;
+    }
+
+    .slide {
+      position: absolute;
+      inset: 0;
+      padding: 2.8rem 4rem 4.6rem 4rem;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      opacity: 0;
+      visibility: hidden;
+      transform: translateX(30px);
+      transition: opacity 0.32s ease, transform 0.32s ease, visibility 0.32s;
+      overflow-y: auto;
+    }
+
+    .slide.active {
+      opacity: 1;
+      visibility: visible;
+      transform: translateX(0);
+    }
+
+    .slide.hero {
+      background:
+        radial-gradient(circle at 82% 18%, rgba(56, 189, 248, 0.16), transparent 42%),
+        radial-gradient(circle at 14% 84%, rgba(74, 222, 128, 0.11), transparent 40%),
+        var(--bg-deep);
+    }
+
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      width: fit-content;
+      padding: 0.35rem 1rem;
+      border-radius: 999px;
+      font-size: 15px;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      background: rgba(56, 189, 248, 0.14);
+      color: var(--cyan);
+      border: 1px solid rgba(56, 189, 248, 0.35);
+      margin-bottom: 0.85rem;
+    }
+
+    .pill.green  { background: var(--green-bg);  color: var(--green);  border-color: var(--green-bd); }
+    .pill.amber  { background: var(--amber-bg);  color: var(--amber);  border-color: var(--amber-bd); }
+    .pill.purple { background: var(--purple-bg); color: var(--purple); border-color: var(--purple-bd); }
+
+    /* TÍTULOS = 44px */
+    h1.slide-title, h2.slide-title {
+      font-size: 44px;
+      font-weight: 800;
+      line-height: 1.15;
+      color: #ffffff;
+      margin-bottom: 0.5rem;
+      letter-spacing: -0.015em;
+    }
+
+    .hero-brand {
+      font-size: 64px;
+      font-weight: 900;
+      letter-spacing: -0.02em;
+      line-height: 1.05;
+      margin-bottom: 0.4rem;
+      background: linear-gradient(90deg, #ffffff 30%, #7dd3fc 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+
+    .divider {
+      width: 100%;
+      height: 3px;
+      background: linear-gradient(90deg, var(--cyan), rgba(56, 189, 248, 0.08));
+      margin: 0.7rem 0 1.6rem 0;
+    }
+
+    /* TÓPICOS = 22px */
+    .topic-text, .card li, .card p {
+      font-size: 22px;
+      line-height: 1.45;
+      color: var(--text-body);
+    }
+
+    .grid-2 {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 1.35rem;
+      width: 100%;
+    }
+
+    .grid-3 {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 1.35rem;
+      width: 100%;
+    }
+
+    .grid-4 {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 1.15rem;
+      width: 100%;
+    }
+
+    .card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 1.45rem 1.6rem;
+      display: flex;
+      flex-direction: column;
+      gap: 0.75rem;
+    }
+
+    .card.red    { background: var(--red-bg);    border-color: var(--red-bd); }
+    .card.amber  { background: var(--amber-bg);  border-color: var(--amber-bd); }
+    .card.green  { background: var(--green-bg);  border-color: var(--green-bd); }
+    .card.purple { background: var(--purple-bg); border-color: var(--purple-bd); }
+    .card.cyan   { background: rgba(56, 189, 248, 0.1); border-color: rgba(56, 189, 248, 0.35); }
+
+    .card h3 {
+      font-size: 24px;
+      font-weight: 800;
+      color: #ffffff;
+    }
+
+    .card.red h3    { color: var(--red); }
+    .card.amber h3  { color: var(--amber); }
+    .card.green h3  { color: var(--green); }
+    .card.purple h3 { color: var(--purple); }
+    .card.cyan h3   { color: var(--cyan); }
+
+    .card ul {
+      padding-left: 1.3rem;
+      display: flex;
+      flex-direction: column;
+      gap: 0.55rem;
+    }
+
+    /* Fluxo visual compacto */
+    .flow-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.7rem;
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 1rem 1.2rem;
+      margin-bottom: 1.4rem;
+    }
+
+    .flow-step {
+      flex: 1;
+      background: var(--bg-card-soft);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 0.8rem 0.7rem;
+      text-align: center;
+      font-size: 20px;
+      font-weight: 700;
+      color: #ffffff;
+    }
+
+    .flow-step span {
+      display: block;
+      font-size: 14px;
+      font-weight: 700;
+      color: var(--cyan);
+      margin-bottom: 0.2rem;
+      text-transform: uppercase;
+    }
+
+    .flow-arrow {
+      font-size: 26px;
+      color: var(--cyan);
+      font-weight: 800;
+    }
+
+    /* Métricas */
+    .metric {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 1.2rem 1rem;
+      text-align: center;
+    }
+
+    .metric .num {
+      font-size: 40px;
+      font-weight: 900;
+      line-height: 1.05;
+    }
+
+    .metric .lbl {
+      font-size: 18px;
+      color: var(--text-muted);
+      margin-top: 0.35rem;
+      font-weight: 600;
+    }
+
+    code {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 0.88em;
+      background: rgba(15, 23, 42, 0.8);
+      color: #7dd3fc;
+      padding: 0.1rem 0.4rem;
+      border-radius: 6px;
+    }
+
+    /* Final CTA */
+    .cta-box {
+      text-align: center;
+      max-width: 960px;
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 1.4rem;
+    }
+
+    .cta-title {
+      font-size: 62px;
+      font-weight: 900;
+      line-height: 1.1;
+      background: linear-gradient(90deg, #ffffff 15%, #38bdf8 60%, #4ade80 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+
+    .cta-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.6rem;
+      padding: 1rem 2.2rem;
+      border-radius: 999px;
+      background: linear-gradient(90deg, #0284c7, #16a34a);
+      color: #ffffff;
+      text-decoration: none;
+      font-size: 22px;
+      font-weight: 700;
+      box-shadow: 0 12px 30px rgba(2, 132, 199, 0.35);
+      transition: transform 0.2s ease;
+    }
+
+    .cta-btn:hover { transform: translateY(-2px); }
+
+    .hero-footer {
+      margin-top: 2.2rem;
+      padding-top: 1rem;
+      border-top: 1px solid var(--border);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 1rem;
+      font-size: 18px;
+      color: var(--text-muted);
+    }
+
+    /* Controls */
+    .controls {
+      position: fixed;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      height: 54px;
+      padding: 0 2rem;
+      background: rgba(11, 17, 32, 0.9);
+      backdrop-filter: blur(8px);
+      border-top: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      z-index: 90;
+    }
+
+    .controls-left { font-size: 14px; color: var(--text-muted); }
+    .controls-right { display: flex; align-items: center; gap: 0.6rem; }
+
+    .nav-btn {
+      background: var(--bg-card);
+      color: var(--text-main);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 0.42rem 0.95rem;
+      font-size: 15px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .nav-btn:hover:not(:disabled) { border-color: var(--cyan); background: var(--bg-card-soft); }
+    .nav-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+    .slide-counter { font-size: 16px; font-weight: 700; color: var(--cyan); min-width: 64px; text-align: center; }
+
+    @media (max-width: 900px) {
+      .slide { padding: 1.8rem 1.4rem 4.5rem 1.4rem; justify-content: flex-start; }
+      h1.slide-title, h2.slide-title { font-size: 32px; }
+      .topic-text, .card li, .card p { font-size: 18px; }
+      .grid-2, .grid-3, .grid-4 { grid-template-columns: 1fr; }
+      .flow-bar { flex-direction: column; }
+      .flow-arrow { display: none; }
+    }
+  </style>
+</head>
+<body>
+  <div class="progress-bar" id="progressBar"></div>
+
+  <main class="deck">
+    <!-- SLIDE 1: CAPA -->
+    <section class="slide hero active">
+      <div class="pill">Apresentação Final · P3 · Versão v1.0</div>
+      <div class="hero-brand">CIRCUITA</div>
+      <h1 class="slide-title" style="color: var(--cyan); font-weight: 700;">
+        Gestão de Equipamentos e Manutenção Corretiva
+      </h1>
+      <p class="topic-text" style="margin-top: 0.8rem; max-width: 920px;">
+        Estoque sem saldos negativos, auditoria completa e <em>Cost Avoidance</em> para o Laboratório de Eletrônica e a GEAD.
+      </p>
+
+      <div class="grid-4" style="margin-top: 2rem;">
+        <div class="metric">
+          <div class="num" style="color: var(--cyan);">100%</div>
+          <div class="lbl">RFs Essenciais</div>
+        </div>
+        <div class="metric">
+          <div class="num" style="color: var(--green);">0</div>
+          <div class="lbl">Saldos Negativos</div>
+        </div>
+        <div class="metric">
+          <div class="num" style="color: var(--amber);">9 / 9</div>
+          <div class="lbl">Testes OK</div>
+        </div>
+        <div class="metric">
+          <div class="num" style="color: var(--purple);">v1.0</div>
+          <div class="lbl">Em Produção</div>
+        </div>
+      </div>
+
+      <div class="hero-footer">
+        <div><strong style="color:#fff;">Equipe:</strong> Amanda Jorge · Kauane Rocha · Leonardo Ferreira · Rhuã Sardinha</div>
+        <div style="color: var(--cyan); font-weight: 700;">circuita.yottatecnologia.com</div>
+      </div>
+    </section>
+
+    <!-- SLIDE 2: INTRODUÇÃO E NECESSIDADES -->
+    <section class="slide">
+      <div class="pill">01 · Introdução e Necessidades</div>
+      <h2 class="slide-title">Por que o Circuita foi criado?</h2>
+      <div class="divider"></div>
+
+      <div class="grid-2">
+        <div class="card red">
+          <h3>⚠️ Estoque impreciso</h3>
+          <p>Planilhas e mensagens causam baixas duplicadas e saldos negativos.</p>
+        </div>
+
+        <div class="card amber">
+          <h3>🔍 Sem rastreabilidade</h3>
+          <p>Não se sabe quem pediu, aprovou, rejeitou ou retirou cada peça.</p>
+        </div>
+
+        <div class="card purple">
+          <h3>💸 Economia invisível</h3>
+          <p>Reparos internos economizam alto valor, mas sem registro de <em>Cost Avoidance</em>.</p>
+        </div>
+
+        <div class="card cyan">
+          <h3>🏢 Lab vs. GEAD isolados</h3>
+          <p>Cada local precisa de autonomia gerencial e indicadores separados.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- SLIDE 3: A SOLUÇÃO -->
+    <section class="slide">
+      <div class="pill green">01 · A Solução</div>
+      <h2 class="slide-title">Três pilares em uma só plataforma</h2>
+      <div class="divider"></div>
+
+      <div class="grid-3">
+        <div class="card cyan">
+          <h3>📦 Inventário Vivo</h3>
+          <ul>
+            <li>Cadastro com foto e SAP</li>
+            <li>Filtros combinados</li>
+            <li>Alerta de saldo zerado</li>
+          </ul>
+        </div>
+
+        <div class="card green">
+          <h3>📋 Saída Auditada</h3>
+          <ul>
+            <li>Bloqueio sem estoque</li>
+            <li>Baixa só na retirada</li>
+            <li>Histórico imutável</li>
+          </ul>
+        </div>
+
+        <div class="card purple">
+          <h3>🛠️ Manutenção + ROI</h3>
+          <ul>
+            <li>Ordem SAP obrigatória</li>
+            <li>Cálculo de <em>Cost Avoidance</em></li>
+            <li>Dashboard Lab vs. GEAD</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <!-- SLIDE 4: REGRAS DE NEGÓCIO — ESTOQUE -->
+    <section class="slide">
+      <div class="pill amber">02 · Regras de Negócio</div>
+      <h2 class="slide-title">Solicitação e Baixa de Estoque</h2>
+      <div class="divider"></div>
+
+      <div class="flow-bar">
+        <div class="flow-step"><span>RF05</span>PENDENTE</div>
+        <div class="flow-arrow">➔</div>
+        <div class="flow-step"><span>RF06</span>APROVADA</div>
+        <div class="flow-arrow">➔</div>
+        <div class="flow-step" style="border-color: var(--green-bd);"><span>RF07</span>RETIRADO</div>
+        <div class="flow-arrow">➔</div>
+        <div class="flow-step" style="border-color: var(--purple-bd);"><span>RF10</span>AUDITORIA</div>
+      </div>
+
+      <div class="grid-2">
+        <div class="card">
+          <h3>🔒 Proteção do Saldo</h3>
+          <ul>
+            <li>Bloqueia pedido acima do estoque</li>
+            <li>Aprovação <strong>não</strong> reduz o saldo</li>
+            <li>Baixa atômica só na retirada física</li>
+          </ul>
+        </div>
+
+        <div class="card">
+          <h3>📜 Controle e Auditoria</h3>
+          <ul>
+            <li>Justificativa obrigatória ao rejeitar</li>
+            <li>Sem aprovação ou baixa duplicada</li>
+            <li>Log imutável de autor, data e motivo</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <!-- SLIDE 5: REGRAS DE NEGÓCIO — MANUTENÇÃO E PERFIS -->
+    <section class="slide">
+      <div class="pill amber">02 · Regras de Negócio</div>
+      <h2 class="slide-title">Manutenção Corretiva e Perfis</h2>
+      <div class="divider"></div>
+
+      <div class="grid-2">
+        <div class="card green">
+          <h3>🛠️ Ciclo da Ordem de Serviço</h3>
+          <ul>
+            <li>Ordem SAP e localidade obrigatórios</li>
+            <li>Diagnóstico e <em>Cost Avoidance</em> ≥ 0</li>
+            <li>Congelada após conclusão (<strong>RF08</strong>)</li>
+          </ul>
+        </div>
+
+        <div class="card cyan">
+          <h3>🧭 Jurisdição por Perfil</h3>
+          <ul>
+            <li><strong>ITF:</strong> gerencia Lab e GEAD</li>
+            <li><strong>GESTOR_GEAD:</strong> apenas GEAD (<code>403</code> no Lab)</li>
+            <li><strong>Operador / Técnico:</strong> solicita e acompanha</li>
+            <li><strong>Estagiário:</strong> somente visualização</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <!-- SLIDE 6: ANÁLISE DE SEGURANÇA -->
+    <section class="slide">
+      <div class="pill green">03 · Análise de Segurança</div>
+      <h2 class="slide-title">Segurança Validada no Servidor</h2>
+      <div class="divider"></div>
+
+      <div class="grid-2">
+        <div class="card green">
+          <h3>🔑 Autenticação Segura</h3>
+          <ul>
+            <li>Senhas com hash <strong>Argon2</strong></li>
+            <li>Sessão via <strong>JWT</strong> com expiração</li>
+            <li>Zero chaves ou <code>.env</code> no Git</li>
+          </ul>
+        </div>
+
+        <div class="card cyan">
+          <h3>🛡️ Autorização e Integridade</h3>
+          <ul>
+            <li>Perfil e local validados na API (<code>403</code>)</li>
+            <li>Escopo automático para <code>GESTOR_GEAD</code></li>
+            <li>CORS restrito à produção</li>
+            <li><strong>9/9 testes automatizados</strong> passando</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <!-- SLIDE 7: VAMOS PARA A DEMONSTRAÇÃO -->
+    <section class="slide hero">
+      <div class="cta-box">
+        <div class="pill green">Sistema Online · Versão v1.0</div>
+        <h2 class="cta-title">Vamos para a demonstração</h2>
+        <p class="topic-text" style="text-align: center; max-width: 820px;">
+          Login JWT ➔ Dashboard Lab vs. GEAD ➔ Bloqueio de saldo ➔ Aprovação, Retirada e Auditoria ➔ Manutenção e <em>Cost Avoidance</em>
+        </p>
+
+        <a class="cta-btn" href="https://circuita.yottatecnologia.com" target="_blank" rel="noopener noreferrer">
+          🌐 circuita.yottatecnologia.com
+        </a>
+
+        <p style="font-size: 18px; color: var(--text-muted); margin-top: 0.6rem;">
+          Amanda Jorge · Kauane Rocha · Leonardo Ferreira · Rhuã Sardinha
+        </p>
+      </div>
+    </section>
+  </main>
+
+  <footer class="controls">
+    <div class="controls-left">
+      <strong>←</strong> / <strong>→</strong> ou <strong>Espaço</strong> para navegar · <strong>F</strong> para tela cheia
+    </div>
+    <div class="controls-right">
+      <button class="nav-btn" id="btnPrev" type="button">← Anterior</button>
+      <span class="slide-counter" id="slideCounter">1 / 7</span>
+      <button class="nav-btn" id="btnNext" type="button">Próximo →</button>
+      <button class="nav-btn" id="btnFullscreen" type="button" title="Tela cheia (F)">⛶</button>
+    </div>
+  </footer>
+
+  <script>
+    const slides = Array.from(document.querySelectorAll(".slide"));
+    const progressBar = document.getElementById("progressBar");
+    const slideCounter = document.getElementById("slideCounter");
+    const btnPrev = document.getElementById("btnPrev");
+    const btnNext = document.getElementById("btnNext");
+    const btnFullscreen = document.getElementById("btnFullscreen");
+
+    let current = 0;
+
+    function updateSlide(index) {
+      current = Math.max(0, Math.min(slides.length - 1, index));
+      slides.forEach((slide, i) => slide.classList.toggle("active", i === current));
+      progressBar.style.width = `${((current + 1) / slides.length) * 100}%`;
+      slideCounter.textContent = `${current + 1} / ${slides.length}`;
+      btnPrev.disabled = current === 0;
+      btnNext.disabled = current === slides.length - 1;
+    }
+
+    btnPrev.addEventListener("click", () => updateSlide(current - 1));
+    btnNext.addEventListener("click", () => updateSlide(current + 1));
+    btnFullscreen.addEventListener("click", () => {
+      if (!document.fullscreenElement) document.documentElement.requestFullscreen?.();
+      else document.exitFullscreen?.();
+    });
+
+    document.addEventListener("keydown", (e) => {
+      if (e.key === "ArrowRight" || e.key === "ArrowDown" || e.key === " ") {
+        e.preventDefault();
+        updateSlide(current + 1);
+      } else if (e.key === "ArrowLeft" || e.key === "ArrowUp") {
+        e.preventDefault();
+        updateSlide(current - 1);
+      } else if (e.key === "Home") {
+        updateSlide(0);
+      } else if (e.key === "End") {
+        updateSlide(slides.length - 1);
+      } else if (e.key.toLowerCase() === "f") {
+        btnFullscreen.click();
+      }
+    });
+
+    updateSlide(0);
+  </script>
+</body>
+</html>
